@@ -1,7 +1,10 @@
-"""Temporary macOS test executor; only TextEdit is allowed."""
+"""Temporary macOS test executor; allowlisted actions only."""
 import asyncio
 import subprocess
 import sys
+import shutil
+import platform
+from pathlib import Path
 
 from windows_agent.simulator import main
 from shared.capabilities import get_capability
@@ -21,14 +24,23 @@ def execute(message):
         return 'failed', 'This agent requires macOS'
     if action == 'get_device_status':
         return 'completed', 'macOS test agent online.'
-    if action != 'open_application':
+    if action == 'get_storage_status':
+        try:
+            usage = shutil.disk_usage(Path.home())
+            return 'completed', f'{usage.free / 1024**3:.1f} GiB free of {usage.total / 1024**3:.1f} GiB on the home volume.'
+        except OSError:
+            return 'failed', 'Could not read storage information.'
+    if action == 'get_system_info':
+        return 'completed', f'macOS {platform.mac_ver()[0]} · {platform.machine()}'
+    app = {'open_application': 'TextEdit', 'open_calculator': 'Calculator', 'open_calendar': 'Calendar'}.get(action)
+    if app is None:
         return 'failed', 'No executor for capability'
     try:
-        subprocess.run(['/usr/bin/open', '-a', 'TextEdit'], check=True,
+        subprocess.run(['/usr/bin/open', '-a', app], check=True,
                        capture_output=True, text=True, timeout=15)
     except (OSError, subprocess.SubprocessError) as exc:
-        return 'failed', f'TextEdit launch failed: {str(exc)[:500]}'
-    return 'completed', 'macOS accepted the TextEdit launch request.'
+        return 'failed', f'{app} launch failed.'
+    return 'completed', f'macOS accepted the {app} launch request.'
 
 
 if __name__ == '__main__':

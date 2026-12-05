@@ -28,6 +28,8 @@ data class PlannedWorkspace(val spec: InterfaceSpec?, val message: String)
 fun compatible(action: ActionRequest, capability: Capability): Boolean =
     capability.supported && capability.action == action.action && when (action.action) {
         "open_application" -> action.application != null && action.application in capability.applications
-        "get_device_status" -> action.application == null
+        in parameterlessActions -> action.application == null
         else -> false
     }
+
+data class ChatReply(val message: String, val spec: InterfaceSpec?)

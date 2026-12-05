@@ -55,3 +55,11 @@ REGISTRY = {
 
 def get_capability(platform, action):
     return REGISTRY.get(platform, {}).get(action)
+
+# Sprint 6A: new actions are separate permission scopes; no existing grant is widened.
+REGISTRY['macos-test'].update({
+    'open_calculator': Capability('open_calculator', 'Open Calculator', 'Launch macOS Calculator.', StatusParameters, False, False),
+    'open_calendar': Capability('open_calendar', 'Open Calendar', 'Launch macOS Calendar.', StatusParameters, False, False),
+    'get_storage_status': Capability('get_storage_status', 'Check storage', 'Report free and total storage on the home volume.', StatusParameters, False, False),
+    'get_system_info': Capability('get_system_info', 'System information', 'Report macOS version and processor architecture.', StatusParameters, False, False),
+})

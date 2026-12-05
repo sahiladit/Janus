@@ -273,4 +273,6 @@ def create_app(database_url=None, api_key=None, planner=None):
                 db.execute(update(Task).where(Task.device_id == device_id,
                     Task.status == 'running').values(status='failed',
                     result='Device disconnected; outcome unknown'))
+    from backend.app.intelligence.device_chat import install_device_chat
+    install_device_chat(app, Session, Device, Permission, connections, authorize)
     return app

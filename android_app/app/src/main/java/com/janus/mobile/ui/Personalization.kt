@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 data class Profile(val name: String = "", val appearance: String = "System", val accent: String = "Graphite", val showOffline: Boolean = false, val usb: Boolean = false)
 
@@ -47,7 +48,14 @@ fun JanusTheme(profile: Profile, content: @Composable () -> Unit) {
         surfaceContainerHigh = Color(0xFFE5E5EA), surfaceContainerHighest = Color(0xFFD1D1D6),
         surfaceTint = Color.Transparent, outline = Color(0xFF77777C), outlineVariant = Color(0xFFD1D1D6),
         onBackground = Color(0xFF1C1C1E), onSurface = Color(0xFF1C1C1E), onSurfaceVariant = Color(0xFF5C5C63))
-    MaterialTheme(colorScheme = colors, content = content)
+    val typography = Typography()
+    MaterialTheme(colorScheme = colors, typography = typography.copy(
+        bodyLarge = typography.bodyLarge.copy(fontSize = 18.sp, lineHeight = 25.sp),
+        bodyMedium = typography.bodyMedium.copy(fontSize = 17.sp, lineHeight = 24.sp),
+        bodySmall = typography.bodySmall.copy(fontSize = 16.sp, lineHeight = 23.sp),
+        labelLarge = typography.labelLarge.copy(fontSize = 16.sp),
+        labelMedium = typography.labelMedium.copy(fontSize = 16.sp),
+        labelSmall = typography.labelSmall.copy(fontSize = 16.sp)), content = content)
 }
 
 @Composable
@@ -69,7 +77,7 @@ fun ProfileDialog(profile: Profile, onDismiss: () -> Unit, onSave: (Profile) -> 
                     Switch(checked = draft.showOffline, onCheckedChange = { draft = draft.copy(showOffline = it) })
                     Text("Show offline devices")
                 }
-                Text("Appearance preferences stay on this phone. No API key is saved.", style = MaterialTheme.typography.bodySmall)
+
             }
         }, confirmButton = { TextButton(onClick = { onSave(draft.copy(name = draft.name.trim())) }) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })

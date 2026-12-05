@@ -20,7 +20,7 @@ class JanusApi(private val key: String, private val base: String = "http://10.0.
             connection.requestMethod = method
             connection.instanceFollowRedirects = false
             connection.connectTimeout = 5000
-            connection.readTimeout = if (path == "/intelligence/plan") 60000 else 10000
+            connection.readTimeout = if (path in setOf("/intelligence/plan", "/intelligence/chat")) 60000 else 10000
             connection.setRequestProperty("Authorization", "Bearer $key")
             connection.setRequestProperty("Accept", "application/json")
             if (body != null) {
@@ -54,7 +54,7 @@ class JanusApi(private val key: String, private val base: String = "http://10.0.
                 ?: application?.optString("const")?.takeIf { it.isNotBlank() }?.let { listOf(it) }.orEmpty()
             val supported = c.optInt("version") == 1 && when (action) {
                 "open_application" -> properties.length() == 1 && choices.isNotEmpty()
-                "get_device_status" -> properties.length() == 0
+                in parameterlessActions -> properties.length() == 0
                 else -> false
             }
             Capability(action, c.getString("label"), c.getString("description"), c.getBoolean("allowed"), c.getBoolean("simulated"), choices, supported)
@@ -71,6 +71,14 @@ class JanusApi(private val key: String, private val base: String = "http://10.0.
             "unsupported" -> { require(response.isNull("interface")); PlannedWorkspace(null, message) }
             else -> error("Unknown plan type")
         }
+    }
+    suspend fun chat(deviceId: String, turns: List<ChatTurn>): ChatReply {
+        val messages = JSONArray()
+        turns.takeLast(12).forEach { messages.put(JSONObject().put("role", it.role).put("content", it.content.take(1000))) }
+        val body = JSONObject().put("device_id", deviceId).put("messages", messages)
+        val response = JSONObject(request("/intelligence/chat", "POST", body))
+        return ChatReply(response.getString("message").take(1000),
+            if (response.isNull("interface")) null else InterfaceDecoder.decode(response.getJSONObject("interface").toString(), deviceId))
     }
     suspend fun submit(deviceId: String, action: ActionRequest): Task {
         val params = JSONObject().apply { action.application?.let { put("application", it) } }

@@ -1,8 +1,11 @@
 package com.janus.mobile.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -19,98 +22,140 @@ import com.janus.mobile.dynamicui.*
 
 @Composable
 fun JanusPanel(content: @Composable ColumnScope.() -> Unit) {
-    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surface) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
     }
 }
 
 @Composable
 fun TaskRow(task: Task, busy: Boolean, onCheck: (Task) -> Unit) {
-    Text(task.action.replace('_', ' '), style = MaterialTheme.typography.titleSmall)
-    Text(task.status.replaceFirstChar { it.uppercase() }, color = if (task.status == "failed") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-    task.result?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-    if (!task.terminal) TextButton(onClick = { onCheck(task) }, enabled = !busy) { Text("Check status") }
+    Text(when (task.status) { "completed" -> "Completed"; "failed" -> "Failed"; else -> "In progress" },
+        fontWeight = FontWeight.SemiBold, fontSize = 17.sp,
+        color = if (task.status == "failed") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+    task.result?.let { Text(it, fontSize = 17.sp, lineHeight = 24.sp) }
+    if (!task.terminal) OutlinedButton(onClick = { onCheck(task) }, enabled = !busy) { Text("Check status", fontSize = 16.sp) }
 }
 
 @Composable
 fun JanusScreen(controller: Controller, profile: Profile, onProfile: (Profile) -> Unit) {
     val state by controller.state.collectAsState()
     var apiKey by remember { mutableStateOf("") }
-    val usb = profile.usb
-    var command by remember { mutableStateOf("") }
+    var command by remember(state.selected?.id) { mutableStateOf("") }
     var settings by remember { mutableStateOf(false) }
-    var history by remember { mutableStateOf(false) }
+    var actions by remember { mutableStateOf(false) }
+    val device = state.selected
+    BackHandler(enabled = device != null) { if (!state.busy) controller.back() }
     if (settings) ProfileDialog(profile, { settings = false }) { onProfile(it); settings = false }
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = 20.dp)) {
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("J A N U S", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(onClick = { settings = true }) { Text("Personalize") }
+    if (actions && device != null) AlertDialog(onDismissRequest = { actions = false }, title = { Text("Device actions") },
+        text = {
+            LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                item { Text("Run an approved action or open a workspace.", fontSize = 16.sp) }
+                items(state.capabilities.flatMap { cap -> cap.requests().map { cap to it } }) { (cap, request) ->
+                    Button(onClick = { actions = false; controller.execute(request) },
+                        enabled = !state.busy && device.online && cap.allowed, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Text(actionTitle(request) + if (!cap.allowed) " · Locked" else if (cap.simulated) " · Simulated" else "", fontSize = 16.sp)
+                    }
+                }
+                item { HorizontalDivider(); Spacer(Modifier.height(8.dp)) }
+                items(WorkspaceMode.entries.toList()) { mode ->
+                    OutlinedButton(onClick = { actions = false; controller.workspace(mode) }, enabled = !state.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(mode.label, fontSize = 16.sp) }
+                }
             }
-            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(if (profile.name.isBlank()) "Your workspace." else "Hello, ${profile.name}.", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold)
-                Text(if (state.connected) "Your devices. Your way." else "Connect to your digital environment.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (!state.connected) {
-                    JanusPanel {
-                        Text("Connect to Janus", style = MaterialTheme.typography.titleLarge)
-                        OutlinedTextField(apiKey, { apiKey = it }, label = { Text("Development API key") }, singleLine = true,
+        }, confirmButton = { TextButton(onClick = { actions = false }) { Text("Done", fontSize = 17.sp) } })
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = 18.dp)) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (device != null) TextButton(onClick = controller::back, enabled = !state.busy, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("‹ Devices", fontSize = 17.sp) }
+                else Text("Janus", fontSize = 28.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                if (device != null) Spacer(Modifier.weight(1f))
+                TextButton(onClick = { settings = true }) { Text("Settings", fontSize = 17.sp) }
+            }
+            if (!state.connected) {
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    item { Text(if (profile.name.isBlank()) "Welcome to Janus" else "Welcome, ${profile.name}", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold) }
+                    item { JanusPanel {
+                        Text("Connect", fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+                        OutlinedTextField(apiKey, { apiKey = it }, label = { Text("Janus API key", fontSize = 16.sp) }, singleLine = true,
                             modifier = Modifier.fillMaxWidth(), visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), enabled = !state.busy)
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = usb, onCheckedChange = { onProfile(profile.copy(usb = it)) }, enabled = !state.busy)
-                            Text("USB / ADB reverse (physical Android)")
+                            Checkbox(profile.usb, { onProfile(profile.copy(usb = it)) }, enabled = !state.busy)
+                            Text("USB connection", fontSize = 17.sp)
                         }
-                        Text(if (usb) "http://127.0.0.1:8000" else "http://10.0.2.2:8000", style = MaterialTheme.typography.bodySmall)
-                        Button(onClick = { controller.connect(apiKey, usb) }, enabled = !state.busy && apiKey.trim().length >= 24 && BuildMode.debug, modifier = Modifier.fillMaxWidth()) { Text("Connect") }
+                        Button(onClick = { controller.connect(apiKey, profile.usb) }, enabled = !state.busy && apiKey.trim().length >= 24 && BuildMode.debug, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Connect", fontSize = 18.sp) }
                         if (!BuildMode.debug) Text("Local controller is disabled in release builds.")
-                    }
-                } else {
-                    LaunchedEffect(Unit) { apiKey = "" }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Devices", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                        TextButton(onClick = controller::refresh, enabled = !state.busy) { Text("Refresh") }
-                    }
-                    val visible = state.devices.filter { it.online || profile.showOffline || state.selected?.id == it.id }.sortedByDescending { it.online }
-                    if (visible.isEmpty()) Text("No online devices. Start an agent and refresh.")
-                    visible.forEach { device ->
-                        JanusPanel {
-                            Text(device.name, style = MaterialTheme.typography.titleMedium)
-                            Text("${device.platform} · ${if (device.online) "Online" else "Offline"} · ${device.id.take(8)}", style = MaterialTheme.typography.bodySmall)
-                            if (state.selected?.id == device.id) Text("Selected", color = MaterialTheme.colorScheme.primary)
-                            else TextButton(onClick = { controller.select(device) }, enabled = !state.busy) { Text("Select device") }
-                        }
-                    }
-                    val hidden = state.devices.size - visible.size
-                    if (hidden > 0) Text("$hidden offline devices hidden. Change in Personalize.", style = MaterialTheme.typography.bodySmall)
-                    state.selected?.let { _ ->
-                        Text("Choose an interface", style = MaterialTheme.typography.titleMedium)
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            WorkspaceMode.entries.forEach { mode ->
-                                FilterChip(selected = !state.aiWorkspace && state.mode == mode, onClick = { controller.workspace(mode) }, enabled = !state.busy,
-                                    label = { Text(mode.label, maxLines = 1) }, modifier = Modifier.weight(1f))
+                    } }
+                    item { Text("Cloud chat sends recent messages and task results for the selected device to Groq. Do not enter secrets.", fontSize = 16.sp, lineHeight = 23.sp) }
+                    item { Text(state.message, fontSize = 16.sp) }
+                }
+            } else if (device == null) {
+                LaunchedEffect(Unit) { apiKey = "" }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (profile.name.isBlank()) "Your devices" else "${profile.name}'s devices", fontSize = 27.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    TextButton(onClick = controller::refresh, enabled = !state.busy) { Text("Refresh", fontSize = 16.sp) }
+                }
+                val visible = state.devices.filter { it.online || profile.showOffline }.sortedByDescending { it.online }
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 12.dp)) {
+                    if (visible.isEmpty()) item { Text("No online devices. Start an agent and refresh.", fontSize = 17.sp) }
+                    items(visible, key = { it.id }) { d ->
+                        Surface(Modifier.fillMaxWidth().clickable(enabled = !state.busy) { controller.select(d) }, shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surface) {
+                            Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(d.name, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(if (d.online) "Online" else "Offline", fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Text("›", fontSize = 28.sp)
                             }
                         }
-                        if (state.workspace == null) Text(if (state.aiWorkspace) "No AI workspace available yet." else "Workspace not loaded. Refresh or choose an interface.", style = MaterialTheme.typography.bodySmall)
-                        else state.workspace?.let {
-                            if (state.aiWorkspace) Text("AI-generated · Review controls before execution", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            DynamicRenderer(it, state, controller::execute, controller::check)
-                        }
-                        TextButton(onClick = { command = "open my development workspace" }) { Text("Try a workspace request") }
                     }
-                    TextButton(onClick = { history = !history }) { Text(if (history) "Hide task history" else "Task history (${state.tasks.size})") }
-                    if (history) state.tasks.forEach { task -> JanusPanel { Text("Device ${task.deviceId.take(8)}", style = MaterialTheme.typography.labelSmall); TaskRow(task, state.busy, controller::check) } }
-                    TextButton(onClick = { controller.disconnect(); command = "" }, enabled = !state.busy) { Text("Disconnect") }
+                    if (state.devices.size > visible.size) item { Text("Offline devices are hidden in Settings.", fontSize = 16.sp) }
+                    item { TextButton(onClick = controller::disconnect, enabled = !state.busy) { Text("Disconnect", fontSize = 17.sp) } }
+                    if (state.message != "Choose a device." && state.message != "Devices refreshed.") item { Text(state.message, fontSize = 16.sp) }
                 }
-                Text("Janus 0.5 · Local development build", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            Text(state.message, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 8.dp))
-            if (state.connected && state.selected != null) {
-                Text("Custom prompts are sent to the cloud AI. Avoid secrets.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(command, { command = it.take(1000) }, placeholder = { Text("Ask Janus…") }, singleLine = true, enabled = !state.busy, modifier = Modifier.weight(1f), shape = RoundedCornerShape(28.dp))
-                    Button(onClick = { controller.command(command); command = "" }, enabled = !state.busy && command.isNotBlank(), shape = RoundedCornerShape(24.dp)) { Text("Send") }
+            } else {
+                Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(device.name, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
+                        Text(if (device.online) "Online" else "Offline", fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    TextButton(onClick = controller::refresh, enabled = !state.busy) { Text("Refresh", fontSize = 16.sp) }
                 }
+                val listState = rememberLazyListState()
+                val entries = state.conversation
+                LaunchedEffect(device.id, entries.size, state.busy) {
+                    if (entries.isNotEmpty()) listState.scrollToItem(entries.lastIndex)
+                }
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, verticalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
+                    if (entries.isEmpty()) item {
+                        Text(if (profile.name.isBlank()) "What can I do for you?" else "How can I help, ${profile.name}?", fontSize = 29.sp, lineHeight = 35.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(16.dp))
+                        Text("Ask a question or choose an action.", fontSize = 18.sp)
+                    }
+                    items(entries) { entry -> when (entry) {
+                        is ChatEntry.Message -> {
+                            val user = entry.role == "user"
+                            Column(Modifier.fillMaxWidth(), horizontalAlignment = if (user) Alignment.End else Alignment.Start, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Surface(Modifier.widthIn(max = 340.dp), shape = RoundedCornerShape(24.dp), color = if (user) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surface) {
+                                    Text(entry.text, Modifier.padding(horizontal = 18.dp, vertical = 14.dp), fontSize = 18.sp, lineHeight = 25.sp)
+                                }
+                                entry.spec?.let { DynamicRenderer(it, state, controller::execute, controller::check) }
+                            }
+                        }
+                        is ChatEntry.Execution -> JanusPanel {
+                            Text(entry.title, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                            val task = state.tasks.firstOrNull { it.id == entry.taskId && it.deviceId == device.id }
+                            if (task != null) TaskRow(task, state.busy, controller::check) else Text("Result no longer in this session.", fontSize = 17.sp)
+                        }
+                    } }
+                }
+                if (state.busy) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text("Working…", Modifier.padding(vertical = 5.dp), fontSize = 16.sp) }
+                Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(command, { command = it.take(1000) }, placeholder = { Text("Message Janus…", fontSize = 17.sp) },
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp), maxLines = 4, enabled = !state.busy, modifier = Modifier.weight(1f), shape = RoundedCornerShape(24.dp))
+                    Button(onClick = { controller.command(command); command = "" }, enabled = !state.busy && command.isNotBlank(), modifier = Modifier.heightIn(min = 52.dp), shape = RoundedCornerShape(22.dp)) { Text("Send", fontSize = 17.sp) }
+                }
+                OutlinedButton(onClick = { actions = true }, enabled = !state.busy, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).heightIn(min = 48.dp)) { Text("Actions", fontSize = 17.sp) }
             }
+            if (state.busy && device == null) LinearProgressIndicator(Modifier.fillMaxWidth())
         }
     }
 }

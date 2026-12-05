@@ -11,7 +11,7 @@
       {"type": "object", "additionalProperties": false, "required": ["id", "type", "label"], "properties": {"id": {"$ref": "#/$defs/id"}, "type": {"enum": ["status", "activity"]}, "label": {"$ref": "#/$defs/label"}}},
       {"type": "object", "additionalProperties": false, "required": ["id", "type", "label", "action"], "properties": {"id": {"$ref": "#/$defs/id"}, "type": {"const": "button"}, "label": {"$ref": "#/$defs/label"}, "action": {"oneOf": [
         {"type": "object", "additionalProperties": false, "required": ["capability", "parameters"], "properties": {"capability": {"const": "open_application"}, "parameters": {"type": "object", "additionalProperties": false, "required": ["application"], "properties": {"application": {"enum": ["notepad", "textedit"]}}}}},
-        {"type": "object", "additionalProperties": false, "required": ["capability", "parameters"], "properties": {"capability": {"const": "get_device_status"}, "parameters": {"type": "object", "additionalProperties": false}}}
+        {"type": "object", "additionalProperties": false, "required": ["capability", "parameters"], "properties": {"capability": {"enum": ["get_device_status", "open_calculator", "open_calendar", "get_storage_status", "get_system_info"]}, "parameters": {"type": "object", "additionalProperties": false}}}
       ]}}}
     ]}}
   },

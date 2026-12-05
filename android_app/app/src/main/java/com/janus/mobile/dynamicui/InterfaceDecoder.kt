@@ -1,6 +1,7 @@
 package com.janus.mobile.dynamicui
 
 import com.janus.mobile.agent.ActionRequest
+import com.janus.mobile.agent.parameterlessActions
 import org.json.JSONObject
 
 /** Strict v1 parser: no URLs, scripts, embedded device IDs, arbitrary parameters or code. */
@@ -27,9 +28,10 @@ object InterfaceDecoder {
                     val a = n.getJSONObject("action")
                     a.exact("capability", "parameters")
                     val p = a.getJSONObject("parameters")
-                    val request = when (a.string("capability", 50)) {
+                    val capability = a.string("capability", 50)
+                    val request = when (capability) {
                         "open_application" -> { p.exact("application"); val app = p.string("application", 40); require(app in setOf("textedit", "notepad")); ActionRequest("open_application", app) }
-                        "get_device_status" -> { p.exact(); ActionRequest("get_device_status") }
+                        in parameterlessActions -> { p.exact(); ActionRequest(capability) }
                         else -> error("Unknown capability")
                     }
                     Node.Action(id, n.string("label", 100), request)
