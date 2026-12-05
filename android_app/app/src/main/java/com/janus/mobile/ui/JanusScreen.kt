@@ -43,9 +43,28 @@ fun JanusScreen(controller: Controller, profile: Profile, onProfile: (Profile) -
     var command by remember(state.selected?.id) { mutableStateOf("") }
     var settings by remember { mutableStateOf(false) }
     var actions by remember { mutableStateOf(false) }
+    var sessions by remember { mutableStateOf(false) }
+    var confirmClear by remember { mutableStateOf(false) }
     val device = state.selected
     BackHandler(enabled = device != null) { if (!state.busy) controller.back() }
     if (settings) ProfileDialog(profile, { settings = false }) { onProfile(it); settings = false }
+    if (sessions && device != null) AlertDialog(onDismissRequest = { sessions = false }, title = { Text("Conversations") },
+        text = {
+            LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                item { Button(onClick = { controller.switchChat(); sessions = false; command = "" }, enabled = !state.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text("New chat", fontSize = 18.sp) } }
+                items(state.archives[device.id].orEmpty(), key = { it.id }) { chat ->
+                    Surface(Modifier.fillMaxWidth().clickable(enabled = !state.busy) { controller.switchChat(chat.id); sessions = false; command = "" },
+                        shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                        Text(chat.title, Modifier.padding(16.dp), fontSize = 18.sp, lineHeight = 25.sp)
+                    }
+                }
+                item { TextButton(onClick = { sessions = false; confirmClear = true }, enabled = !state.busy) { Text("Clear local chats", fontSize = 17.sp, color = MaterialTheme.colorScheme.error) } }
+            }
+        }, confirmButton = { TextButton(onClick = { sessions = false }) { Text("Done", fontSize = 17.sp) } })
+    if (confirmClear && device != null) AlertDialog(onDismissRequest = { confirmClear = false }, title = { Text("Clear conversations?") },
+        text = { Text("Remove this device's conversations from this phone. Backend task records are not deleted.", fontSize = 18.sp) },
+        confirmButton = { TextButton(onClick = { controller.clearChats(); confirmClear = false }) { Text("Clear", fontSize = 18.sp) } },
+        dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel", fontSize = 18.sp) } })
     if (actions && device != null) AlertDialog(onDismissRequest = { actions = false }, title = { Text("Device actions") },
         text = {
             LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -67,7 +86,7 @@ fun JanusScreen(controller: Controller, profile: Profile, onProfile: (Profile) -
             Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (device != null) TextButton(onClick = controller::back, enabled = !state.busy, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("‹ Devices", fontSize = 17.sp) }
                 else Text("Janus", fontSize = 28.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                if (device != null) Spacer(Modifier.weight(1f))
+                if (device != null) { Spacer(Modifier.weight(1f)); TextButton(onClick = { sessions = true }, enabled = !state.busy) { Text("Chats", fontSize = 17.sp) } }
                 TextButton(onClick = { settings = true }) { Text("Settings", fontSize = 17.sp) }
             }
             if (!state.connected) {
@@ -84,7 +103,7 @@ fun JanusScreen(controller: Controller, profile: Profile, onProfile: (Profile) -
                         Button(onClick = { controller.connect(apiKey, profile.usb) }, enabled = !state.busy && apiKey.trim().length >= 24 && BuildMode.debug, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Connect", fontSize = 18.sp) }
                         if (!BuildMode.debug) Text("Local controller is disabled in release builds.")
                     } }
-                    item { Text("Cloud chat sends recent messages and task results for the selected device to Groq. Do not enter secrets.", fontSize = 16.sp, lineHeight = 23.sp) }
+                    item { Text("Chats stay on this phone. Recent messages are sent to Groq when you ask AI. Do not enter secrets.", fontSize = 17.sp, lineHeight = 24.sp) }
                     item { Text(state.message, fontSize = 16.sp) }
                 }
             } else if (device == null) {
@@ -101,13 +120,13 @@ fun JanusScreen(controller: Controller, profile: Profile, onProfile: (Profile) -
                             Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text(d.name, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                                    Text(if (d.online) "Online" else "Offline", fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(if (d.online) "●  Online" else "Offline", fontSize = 17.sp, color = if (d.online) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Text("›", fontSize = 28.sp)
                             }
                         }
                     }
-                    if (state.devices.size > visible.size) item { Text("Offline devices are hidden in Settings.", fontSize = 16.sp) }
+
                     item { TextButton(onClick = controller::disconnect, enabled = !state.busy) { Text("Disconnect", fontSize = 17.sp) } }
                     if (state.message != "Choose a device." && state.message != "Devices refreshed.") item { Text(state.message, fontSize = 16.sp) }
                 }
@@ -115,7 +134,7 @@ fun JanusScreen(controller: Controller, profile: Profile, onProfile: (Profile) -
                 Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(device.name, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
-                        Text(if (device.online) "Online" else "Offline", fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (device.online) "●  Online" else "Offline", fontSize = 17.sp, color = if (device.online) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     TextButton(onClick = controller::refresh, enabled = !state.busy) { Text("Refresh", fontSize = 16.sp) }
                 }
@@ -134,7 +153,7 @@ fun JanusScreen(controller: Controller, profile: Profile, onProfile: (Profile) -
                         is ChatEntry.Message -> {
                             val user = entry.role == "user"
                             Column(Modifier.fillMaxWidth(), horizontalAlignment = if (user) Alignment.End else Alignment.Start, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Surface(Modifier.widthIn(max = 340.dp), shape = RoundedCornerShape(24.dp), color = if (user) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surface) {
+                                Surface(Modifier.widthIn(max = 340.dp), shape = RoundedCornerShape(24.dp), color = if (user) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface) {
                                     Text(entry.text, Modifier.padding(horizontal = 18.dp, vertical = 14.dp), fontSize = 18.sp, lineHeight = 25.sp)
                                 }
                                 entry.spec?.let { DynamicRenderer(it, state, controller::execute, controller::check) }
@@ -143,7 +162,7 @@ fun JanusScreen(controller: Controller, profile: Profile, onProfile: (Profile) -
                         is ChatEntry.Execution -> JanusPanel {
                             Text(entry.title, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                             val task = state.tasks.firstOrNull { it.id == entry.taskId && it.deviceId == device.id }
-                            if (task != null) TaskRow(task, state.busy, controller::check) else Text("Result no longer in this session.", fontSize = 17.sp)
+                            if (task != null) TaskRow(task, state.busy, controller::check) else Text("Saved task result is no longer available on this phone.", fontSize = 17.sp)
                         }
                     } }
                 }

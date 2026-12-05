@@ -1,6 +1,7 @@
 package com.janus.mobile.agent
 
-import androidx.lifecycle.ViewModel
+import androidx.lifecycle.AndroidViewModel
+import android.app.Application
 import androidx.lifecycle.viewModelScope
 import com.janus.mobile.network.JanusApi
 import com.janus.mobile.network.ApiException
@@ -13,12 +14,26 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 
-class Controller : ViewModel() {
-    private val mutable = MutableStateFlow(ScreenState())
+class Controller(application: Application) : AndroidViewModel(application) {
+    private val history = HistoryStore(application)
+    private val mutable = MutableStateFlow(history.read())
     val state = mutable.asStateFlow()
     private var api: JanusApi? = null
-    private fun append(id: String, entry: ChatEntry) = mutable.update { s ->
-        s.copy(conversations = s.conversations + (id to (s.conversations[id].orEmpty() + entry).takeLast(100)))
+    private fun append(id: String, entry: ChatEntry) {
+        mutable.update { s -> s.copy(conversations = s.conversations + (id to (s.conversations[id].orEmpty() + entry).takeLast(100))) }
+        history.save(mutable.value)
+    }
+    fun switchChat(sessionId: String? = null) {
+        if (mutable.value.busy) return
+        val id = mutable.value.selected?.id ?: return
+        mutable.update { it.switchChat(id, sessionId) }
+        history.save(mutable.value)
+    }
+    fun clearChats() {
+        if (mutable.value.busy) return
+        val id = mutable.value.selected?.id ?: return
+        mutable.update { it.copy(conversations = it.conversations - id, archives = it.archives - id, tasks = it.tasks.filterNot { t -> t.deviceId == id }) }
+        history.save(mutable.value)
     }
     private fun operation(chatError: Boolean = false, block: suspend () -> Unit) {
         if (mutable.value.busy) return
@@ -42,12 +57,12 @@ class Controller : ViewModel() {
         val client = JanusApi(key.trim(), if (usb) "http://127.0.0.1:8000" else "http://10.0.2.2:8000")
         val devices = client.devices()
         api = client
-        mutable.value = ScreenState(connected = true, busy = true, devices = devices, message = "Choose a device.")
+        mutable.value = history.read().copy(connected = true, busy = true, devices = devices, message = "Choose a device.")
     }
     fun disconnect() {
         if (mutable.value.busy) return
         api = null
-        mutable.value = ScreenState()
+        mutable.value = history.read()
     }
     fun back() {
         if (!mutable.value.busy) mutable.update { it.copy(selected = null, capabilities = emptyList(), message = "Choose a device.") }
@@ -132,5 +147,8 @@ class Controller : ViewModel() {
         require(task.deviceId == initial.deviceId)
         record(task)
     }
-    private fun record(task: Task) = mutable.update { s -> s.copy(tasks = (listOf(task) + s.tasks.filterNot { it.id == task.id }).take(300)) }
+    private fun record(task: Task) {
+        mutable.update { s -> s.copy(tasks = (listOf(task) + s.tasks.filterNot { it.id == task.id }).take(300)) }
+        history.save(mutable.value)
+    }
 }

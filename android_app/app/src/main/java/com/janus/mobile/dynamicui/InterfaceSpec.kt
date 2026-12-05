@@ -27,8 +27,9 @@ data class PlannedWorkspace(val spec: InterfaceSpec?, val message: String)
 /** UI is never a source of permission or a target device. */
 fun compatible(action: ActionRequest, capability: Capability): Boolean =
     capability.supported && capability.action == action.action && when (action.action) {
-        "open_application" -> action.application != null && action.application in capability.applications
-        in parameterlessActions -> action.application == null
+        "open_application" -> action.arguments.isEmpty() && action.application != null && action.application in capability.applications
+        in parameterlessActions -> action.application == null && action.arguments.isEmpty()
+        in parameterKeys -> validArguments(action)
         else -> false
     }
 

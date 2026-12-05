@@ -55,6 +55,7 @@ class JanusApi(private val key: String, private val base: String = "http://10.0.
             val supported = c.optInt("version") == 1 && when (action) {
                 "open_application" -> properties.length() == 1 && choices.isNotEmpty()
                 in parameterlessActions -> properties.length() == 0
+                in parameterKeys -> properties.keys().asSequence().toSet() == parameterKeys[action]
                 else -> false
             }
             Capability(action, c.getString("label"), c.getString("description"), c.getBoolean("allowed"), c.getBoolean("simulated"), choices, supported)
@@ -81,7 +82,7 @@ class JanusApi(private val key: String, private val base: String = "http://10.0.
             if (response.isNull("interface")) null else InterfaceDecoder.decode(response.getJSONObject("interface").toString(), deviceId))
     }
     suspend fun submit(deviceId: String, action: ActionRequest): Task {
-        val params = JSONObject().apply { action.application?.let { put("application", it) } }
+        val params = JSONObject().apply { action.application?.let { put("application", it) }; action.arguments.forEach { (k, v) -> put(k, v) } }
         val body = JSONObject().put("device_id", deviceId).put("action", action.action).put("parameters", params)
         return parseTask(JSONObject(request("/tasks", "POST", body)))
     }

@@ -5,6 +5,7 @@ import os
 
 from pydantic import ValidationError
 from shared.capabilities import get_capability
+from windows_agent.identity import registration_for
 
 import httpx
 from websockets.asyncio.client import connect
@@ -29,9 +30,7 @@ def execute(message):
 async def main(executor=execute, name='Windows Simulator on Mac', platform='windows-simulator'):
     base = os.environ.get('ONE_BASE_URL', 'http://127.0.0.1:8000').rstrip('/')
     with httpx.Client(base_url=base, headers={'Authorization': 'Bearer ' + os.environ['ONE_API_KEY']}) as client:
-        response = client.post('/devices/register', json={'name': name, 'platform': platform})
-        response.raise_for_status()
-        registration = response.json()
+        registration = registration_for(client, base, name, platform)
     device_id = registration['device_id']
     print(f'Device ID: {device_id}', flush=True)
     ws_base = base.replace('https://', 'wss://', 1) if base.startswith('https://') else base.replace('http://', 'ws://', 1)
@@ -47,7 +46,7 @@ async def main(executor=execute, name='Windows Simulator on Mac', platform='wind
             if message.get('type') != 'task':
                 continue
             status, result = executor(message)
-            print(result, flush=True)
+            print(f'{message.get("action")} — {status}', flush=True)
             await socket.send(json.dumps({'type': 'task_result', 'task_id': message['task_id'],
                                           'status': status, 'result': result}))
 

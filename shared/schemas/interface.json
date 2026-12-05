@@ -1,19 +1,361 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Janus Interface v1", "type": "object", "additionalProperties": false,
-  "required": ["version", "device_id", "title", "components"],
+  "title": "Janus Interface v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "device_id",
+    "title",
+    "components"
+  ],
   "properties": {
-    "version": {"const": 1},
-    "device_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,100}$"},
-    "title": {"type": "string", "minLength": 1, "maxLength": 100},
-    "components": {"type": "array", "maxItems": 24, "items": {"oneOf": [
-      {"type": "object", "additionalProperties": false, "required": ["id", "type", "text"], "properties": {"id": {"$ref": "#/$defs/id"}, "type": {"const": "text"}, "text": {"type": "string", "minLength": 1, "maxLength": 400}}},
-      {"type": "object", "additionalProperties": false, "required": ["id", "type", "label"], "properties": {"id": {"$ref": "#/$defs/id"}, "type": {"enum": ["status", "activity"]}, "label": {"$ref": "#/$defs/label"}}},
-      {"type": "object", "additionalProperties": false, "required": ["id", "type", "label", "action"], "properties": {"id": {"$ref": "#/$defs/id"}, "type": {"const": "button"}, "label": {"$ref": "#/$defs/label"}, "action": {"oneOf": [
-        {"type": "object", "additionalProperties": false, "required": ["capability", "parameters"], "properties": {"capability": {"const": "open_application"}, "parameters": {"type": "object", "additionalProperties": false, "required": ["application"], "properties": {"application": {"enum": ["notepad", "textedit"]}}}}},
-        {"type": "object", "additionalProperties": false, "required": ["capability", "parameters"], "properties": {"capability": {"enum": ["get_device_status", "open_calculator", "open_calendar", "get_storage_status", "get_system_info"]}, "parameters": {"type": "object", "additionalProperties": false}}}
-      ]}}}
-    ]}}
+    "version": {
+      "const": 1
+    },
+    "device_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,100}$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "components": {
+      "type": "array",
+      "maxItems": 24,
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "type",
+              "text"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "type": {
+                "const": "text"
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "type",
+              "label"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "type": {
+                "enum": [
+                  "status",
+                  "activity"
+                ]
+              },
+              "label": {
+                "$ref": "#/$defs/label"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "type",
+              "label",
+              "action"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "type": {
+                "const": "button"
+              },
+              "label": {
+                "$ref": "#/$defs/label"
+              },
+              "action": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "capability",
+                      "parameters"
+                    ],
+                    "properties": {
+                      "capability": {
+                        "const": "open_application"
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "application"
+                        ],
+                        "properties": {
+                          "application": {
+                            "enum": [
+                              "notepad",
+                              "textedit"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "capability",
+                      "parameters"
+                    ],
+                    "properties": {
+                      "capability": {
+                        "enum": [
+                          "get_device_status",
+                          "open_calculator",
+                          "open_calendar",
+                          "get_storage_status",
+                          "get_system_info",
+                          "open_vscode"
+                        ]
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "capability",
+                      "parameters"
+                    ],
+                    "properties": {
+                      "capability": {
+                        "const": "create_calendar_event"
+                      },
+                      "parameters": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "title": {
+                            "maxLength": 120,
+                            "minLength": 1,
+                            "pattern": "^[^\\x00]+$",
+                            "title": "Title",
+                            "type": "string"
+                          },
+                          "date": {
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                            "title": "Date",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "title",
+                          "date"
+                        ],
+                        "title": "CalendarParameters",
+                        "type": "object"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "capability",
+                      "parameters"
+                    ],
+                    "properties": {
+                      "capability": {
+                        "const": "create_project_folder"
+                      },
+                      "parameters": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "path": {
+                            "maxLength": 200,
+                            "minLength": 1,
+                            "pattern": "^[A-Za-z0-9_ .\\-/]+$",
+                            "title": "Path",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path"
+                        ],
+                        "title": "FolderParameters",
+                        "type": "object"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "capability",
+                      "parameters"
+                    ],
+                    "properties": {
+                      "capability": {
+                        "const": "open_project"
+                      },
+                      "parameters": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "path": {
+                            "maxLength": 200,
+                            "minLength": 1,
+                            "pattern": "^[A-Za-z0-9_ .\\-/]+$",
+                            "title": "Path",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path"
+                        ],
+                        "title": "FolderParameters",
+                        "type": "object"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "capability",
+                      "parameters"
+                    ],
+                    "properties": {
+                      "capability": {
+                        "const": "run_python_project"
+                      },
+                      "parameters": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "path": {
+                            "maxLength": 200,
+                            "minLength": 1,
+                            "pattern": "^[A-Za-z0-9_ .\\-/]+$",
+                            "title": "Path",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path"
+                        ],
+                        "title": "RunParameters",
+                        "type": "object"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "capability",
+                      "parameters"
+                    ],
+                    "properties": {
+                      "capability": {
+                        "const": "write_document"
+                      },
+                      "parameters": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "text": {
+                            "maxLength": 5000,
+                            "minLength": 1,
+                            "pattern": "^[^\\x00]+$",
+                            "title": "Text",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "text"
+                        ],
+                        "title": "DocumentParameters",
+                        "type": "object"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "capability",
+                      "parameters"
+                    ],
+                    "properties": {
+                      "capability": {
+                        "const": "write_project_file"
+                      },
+                      "parameters": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "path": {
+                            "maxLength": 200,
+                            "minLength": 1,
+                            "pattern": "^[A-Za-z0-9_ .\\-/]+$",
+                            "title": "Path",
+                            "type": "string"
+                          },
+                          "text": {
+                            "maxLength": 5000,
+                            "minLength": 1,
+                            "pattern": "^[^\\x00]+$",
+                            "title": "Text",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "text"
+                        ],
+                        "title": "FileParameters",
+                        "type": "object"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    }
   },
-  "$defs": {"id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$"}, "label": {"type": "string", "minLength": 1, "maxLength": 100}}
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "label": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    }
+  }
 }

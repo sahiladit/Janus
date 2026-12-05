@@ -25,29 +25,29 @@ class ProfileStore(context: Context) {
 @Composable
 fun JanusTheme(profile: Profile, content: @Composable () -> Unit) {
     val dark = when (profile.appearance) { "Dark" -> true; "Light" -> false; else -> isSystemInDarkTheme() }
-    val primary = when (profile.accent) {
-        "Graphite" -> if (dark) Color(0xFFD1D5DB) else Color(0xFF48484A)
+    val primary = if (dark) Color(0xFFD6D7DB) else when (profile.accent) {
+        "Graphite" -> if (dark) Color(0xFFD1D5DB) else Color(0xFF454B55)
         "Sage" -> if (dark) Color(0xFFA6D5BC) else Color(0xFF27644D)
         else -> if (dark) Color(0xFF8DBBFF) else Color(0xFF0066CC)
     }
     val colors = if (dark) darkColorScheme(
-        primary = primary, onPrimary = Color(0xFF1C1C1E), primaryContainer = Color(0xFF3A3A3C), onPrimaryContainer = Color(0xFFF2F2F7),
-        secondary = Color(0xFFD1D1D6), onSecondary = Color(0xFF1C1C1E), secondaryContainer = Color(0xFF3A3A3C), onSecondaryContainer = Color(0xFFF2F2F7),
-        tertiary = Color(0xFFB0B0B5), onTertiary = Color(0xFF1C1C1E), tertiaryContainer = Color(0xFF48484A), onTertiaryContainer = Color(0xFFF2F2F7),
-        background = Color(0xFF1C1C1E), surface = Color(0xFF2C2C2E), surfaceVariant = Color(0xFF3A3A3C),
-        surfaceContainerLowest = Color(0xFF161618), surfaceContainerLow = Color(0xFF242426), surfaceContainer = Color(0xFF2C2C2E),
-        surfaceContainerHigh = Color(0xFF363638), surfaceContainerHighest = Color(0xFF48484A),
-        surfaceTint = Color.Transparent, outline = Color(0xFF8E8E93), outlineVariant = Color(0xFF48484A),
+        primary = primary, onPrimary = Color(0xFF1B1D21), primaryContainer = Color(0xFF373B42), onPrimaryContainer = Color(0xFFF2F2F7),
+        secondary = Color(0xFFD1D1D6), onSecondary = Color(0xFF1B1D21), secondaryContainer = Color(0xFF373B42), onSecondaryContainer = Color(0xFFF2F2F7),
+        tertiary = Color(0xFF9CC4B4), onTertiary = Color(0xFF1B1D21), tertiaryContainer = Color(0xFF454B55), onTertiaryContainer = Color(0xFFF2F2F7),
+        background = Color(0xFF1B1D21), surface = Color(0xFF292C32), surfaceVariant = Color(0xFF373B42),
+        surfaceContainerLowest = Color(0xFF161618), surfaceContainerLow = Color(0xFF24282F), surfaceContainer = Color(0xFF292C32),
+        surfaceContainerHigh = Color(0xFF353942), surfaceContainerHighest = Color(0xFF454B55),
+        surfaceTint = Color.Transparent, outline = Color(0xFF8E8E93), outlineVariant = Color(0xFF454B55),
         onBackground = Color(0xFFF2F2F7), onSurface = Color(0xFFF2F2F7), onSurfaceVariant = Color(0xFFAEAEB2))
     else lightColorScheme(
-        primary = primary, onPrimary = Color.White, primaryContainer = Color(0xFFE5E5EA), onPrimaryContainer = Color(0xFF242426),
-        secondary = Color(0xFF48484A), onSecondary = Color.White, secondaryContainer = Color(0xFFE5E5EA), onSecondaryContainer = Color(0xFF242426),
-        tertiary = Color(0xFF545458), onTertiary = Color.White, tertiaryContainer = Color(0xFFD1D1D6), onTertiaryContainer = Color(0xFF242426),
-        background = Color(0xFFF2F2F7), surface = Color(0xFFFAFAFC), surfaceVariant = Color(0xFFE5E5EA),
+        primary = primary, onPrimary = Color.White, primaryContainer = Color(0xFFE5E5EA), onPrimaryContainer = Color(0xFF24282F),
+        secondary = Color(0xFF454B55), onSecondary = Color.White, secondaryContainer = Color(0xFFDEE5ED), onSecondaryContainer = Color(0xFF24282F),
+        tertiary = Color(0xFF386D5E), onTertiary = Color.White, tertiaryContainer = Color(0xFFD1D1D6), onTertiaryContainer = Color(0xFF24282F),
+        background = Color(0xFFEEF0F4), surface = Color(0xFFFCFCFE), surfaceVariant = Color(0xFFE5E5EA),
         surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFFAFAFC), surfaceContainer = Color(0xFFF2F2F7),
         surfaceContainerHigh = Color(0xFFE5E5EA), surfaceContainerHighest = Color(0xFFD1D1D6),
         surfaceTint = Color.Transparent, outline = Color(0xFF77777C), outlineVariant = Color(0xFFD1D1D6),
-        onBackground = Color(0xFF1C1C1E), onSurface = Color(0xFF1C1C1E), onSurfaceVariant = Color(0xFF5C5C63))
+        onBackground = Color(0xFF1B1D21), onSurface = Color(0xFF1B1D21), onSurfaceVariant = Color(0xFF5C5C63))
     val typography = Typography()
     MaterialTheme(colorScheme = colors, typography = typography.copy(
         bodyLarge = typography.bodyLarge.copy(fontSize = 18.sp, lineHeight = 25.sp),
@@ -69,7 +69,8 @@ fun ProfileDialog(profile: Profile, onDismiss: () -> Unit, onSave: (Profile) -> 
                 listOf("System", "Light", "Dark").forEach { choice ->
                     FilterChip(selected = draft.appearance == choice, onClick = { draft = draft.copy(appearance = choice) }, label = { Text(choice) })
                 }
-                Text("Accent")
+                Text("Light mode accent")
+                Text("Dark mode always uses Graphite.", fontSize = 17.sp)
                 listOf("Blue", "Graphite", "Sage").forEach { choice ->
                     FilterChip(selected = draft.accent == choice, onClick = { draft = draft.copy(accent = choice) }, label = { Text(choice) })
                 }

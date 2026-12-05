@@ -9,6 +9,8 @@ from pathlib import Path
 from windows_agent.simulator import main
 from shared.capabilities import get_capability
 from pydantic import ValidationError
+from shared.capabilities import ADVANCED_ACTIONS
+from mac_tools.advanced import execute as execute_advanced
 
 
 def execute(message):
@@ -17,11 +19,13 @@ def execute(message):
     if cap is None:
         return 'failed', 'Action not allowed by macOS test agent'
     try:
-        cap.parameters.model_validate(message.get('parameters'))
+        parameters = cap.parameters.model_validate(message.get('parameters')).model_dump()
     except ValidationError:
         return 'failed', 'Invalid macOS parameters'
     if sys.platform != 'darwin':
         return 'failed', 'This agent requires macOS'
+    if action in ADVANCED_ACTIONS:
+        return execute_advanced(action, parameters)
     if action == 'get_device_status':
         return 'completed', 'macOS test agent online.'
     if action == 'get_storage_status':

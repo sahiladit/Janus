@@ -102,7 +102,7 @@ def create_app(database_url=None, api_key=None, planner=None):
         yield
         engine.dispose()
 
-    app = FastAPI(title='Janus — Sprint 5', lifespan=lifespan)
+    app = FastAPI(title='Janus — Sprint 6B', lifespan=lifespan)
 
     def authorize(authorization: str = Header(default='')):
         if not secrets.compare_digest(authorization.encode(), ('Bearer ' + key).encode()):
@@ -216,7 +216,7 @@ def create_app(database_url=None, api_key=None, planner=None):
             task = Task(id=str(uuid4()), device_id=body.device_id, action=body.action,
                         application=parameters.get('application', ''), status='running', created_at=now())
             db.add(task)
-        payload = task_data(task)
+        payload = {**task_data(task), 'parameters': parameters}
         try:
             await socket.send_json({'type': 'task', **payload})
         except Exception:
