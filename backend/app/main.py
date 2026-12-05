@@ -7,7 +7,9 @@ from typing import Literal
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from backend.app.capabilities.registry import get_capability, list_capabilities
+from backend.app.permissions.policy import build_permission_model, is_allowed
 from sqlalchemy import Column, String, create_engine, select, update
 from sqlalchemy.orm import declarative_base, sessionmaker
 
@@ -42,19 +44,24 @@ class Task(Base):
     created_at = Column(String, nullable=False)
 
 
+Permission = build_permission_model(Base)
+
+
 class Register(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    platform: Literal['windows-simulator'] = 'windows-simulator'
-
-
-class Parameters(BaseModel):
-    application: Literal['notepad']
+    platform: Literal['windows-simulator', 'macos-test'] = 'windows-simulator'
 
 
 class Command(BaseModel):
-    device_id: str
-    action: Literal['open_application']
-    parameters: Parameters
+    model_config = ConfigDict(extra='forbid', strict=True)
+    device_id: str = Field(min_length=1, max_length=100)
+    action: str = Field(min_length=1, max_length=100)
+    parameters: dict
+
+
+class PermissionUpdate(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True)
+    allowed: bool
 
 
 class AgentMessage(BaseModel):
@@ -66,7 +73,7 @@ class AgentMessage(BaseModel):
 
 def task_data(task):
     return {'task_id': task.id, 'device_id': task.device_id,
-            'action': task.action, 'parameters': {'application': task.application},
+            'action': task.action, 'parameters': {'application': task.application} if task.action == 'open_application' else {},
             'status': task.status, 'result': task.result, 'created_at': task.created_at}
 
 
@@ -87,7 +94,7 @@ def create_app(database_url=None, api_key=None):
         yield
         engine.dispose()
 
-    app = FastAPI(title='Project ONE — Sprint 1', lifespan=lifespan)
+    app = FastAPI(title='Janus — Sprint 2', lifespan=lifespan)
 
     def authorize(authorization: str = Header(default='')):
         if not secrets.compare_digest(authorization.encode(), ('Bearer ' + key).encode()):
@@ -115,16 +122,52 @@ def create_app(database_url=None, api_key=None):
                      'online': d.id in connections, 'last_seen': d.last_seen}
                     for d in db.scalars(select(Device)).all()]
 
+    @app.get('/devices/{device_id}/capabilities', dependencies=[Depends(authorize)])
+    async def capabilities(device_id: str):
+        with Session() as db:
+            device = db.get(Device, device_id)
+            if device is None:
+                raise HTTPException(404, 'Unknown device')
+            return {'device_id': device.id, 'online': device.id in connections,
+                    'capabilities': [{**cap.descriptor(), 'allowed': is_allowed(db, Permission, device.id, cap)}
+                                     for cap in list_capabilities(device.platform)]}
+
+    @app.put('/devices/{device_id}/permissions/{action}', dependencies=[Depends(authorize)])
+    def set_permission(device_id: str, action: str, body: PermissionUpdate):
+        with Session.begin() as db:
+            device = db.get(Device, device_id)
+            if device is None:
+                raise HTTPException(404, 'Unknown device')
+            cap = get_capability(device.platform, action)
+            if cap is None:
+                raise HTTPException(404, 'Unknown capability for this device')
+            rule = db.get(Permission, (device_id, action))
+            if rule is None:
+                db.add(Permission(device_id=device_id, action=action, allowed=body.allowed))
+            else:
+                rule.allowed = body.allowed
+        return {'device_id': device_id, 'action': action, 'allowed': body.allowed}
+
     @app.post('/tasks', dependencies=[Depends(authorize)], status_code=202)
     async def submit(body: Command):
         with Session.begin() as db:
-            if not db.get(Device, body.device_id):
+            device = db.get(Device, body.device_id)
+            if not device:
                 raise HTTPException(404, 'Unknown device')
+            capability = get_capability(device.platform, body.action)
+            if capability is None:
+                raise HTTPException(422, 'Capability not supported by this device')
+            try:
+                parameters = capability.parameters.model_validate(body.parameters).model_dump()
+            except ValidationError:
+                raise HTTPException(422, 'Invalid capability parameters')
+            if not is_allowed(db, Permission, device.id, capability):
+                raise HTTPException(403, 'Capability denied by device policy')
             socket = connections.get(body.device_id)
             if socket is None:
                 raise HTTPException(409, 'Device offline; connect simulator first')
             task = Task(id=str(uuid4()), device_id=body.device_id, action=body.action,
-                        application=body.parameters.application, status='running', created_at=now())
+                        application=parameters.get('application', ''), status='running', created_at=now())
             db.add(task)
         payload = task_data(task)
         try:

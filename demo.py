@@ -1,18 +1,23 @@
 """Command-line client standing in for the future Android app."""
+import argparse
 import os
 import time
 import httpx
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('application', nargs='?', choices=['notepad', 'textedit'], default='notepad')
+    application = parser.parse_args().application
+    platform = {'notepad': 'windows-simulator', 'textedit': 'macos-test'}[application]
     with httpx.Client(base_url=os.environ.get('ONE_BASE_URL', 'http://127.0.0.1:8000'),
                       headers={'Authorization': 'Bearer ' + os.environ['ONE_API_KEY']}) as client:
         r = client.get('/devices'); r.raise_for_status()
-        devices = [d for d in r.json() if d['online']]
+        devices = [d for d in r.json() if d['online'] and d['platform'] == platform]
         if len(devices) != 1:
-            raise SystemExit('Start exactly one simulator before running the demo.')
+            raise SystemExit(f'Start exactly one {platform} agent before running the demo.')
         r = client.post('/tasks', json={'device_id': devices[0]['device_id'],
-            'action': 'open_application', 'parameters': {'application': 'notepad'}})
+            'action': 'open_application', 'parameters': {'application': application}})
         r.raise_for_status()
         task_id = r.json()['task_id']
         print(f'Task submitted: {task_id}', flush=True)

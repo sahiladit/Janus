@@ -3,20 +3,33 @@ import asyncio
 import json
 import os
 
+from pydantic import ValidationError
+from shared.capabilities import get_capability
+
 import httpx
 from websockets.asyncio.client import connect
 
 
 def execute(message):
-    if message.get('action') == 'open_application' and message.get('parameters') == {'application': 'notepad'}:
+    action = message.get('action')
+    cap = get_capability('windows-simulator', action)
+    if cap is None:
+        return 'failed', 'Action not allowed by simulator'
+    try:
+        cap.parameters.model_validate(message.get('parameters'))
+    except ValidationError:
+        return 'failed', 'Invalid simulator parameters'
+    if action == 'open_application':
         return 'completed', 'SIMULATED: Notepad opened (no real application launched).'
-    return 'failed', 'Action not allowed by simulator'
+    if action == 'get_device_status':
+        return 'completed', 'SIMULATED: Windows simulator online; no actual Windows system inspected.'
+    return 'failed', 'No executor for capability'
 
 
-async def main():
+async def main(executor=execute, name='Windows Simulator on Mac', platform='windows-simulator'):
     base = os.environ.get('ONE_BASE_URL', 'http://127.0.0.1:8000').rstrip('/')
     with httpx.Client(base_url=base, headers={'Authorization': 'Bearer ' + os.environ['ONE_API_KEY']}) as client:
-        response = client.post('/devices/register', json={'name': 'Windows Simulator on Mac'})
+        response = client.post('/devices/register', json={'name': name, 'platform': platform})
         response.raise_for_status()
         registration = response.json()
     device_id = registration['device_id']
@@ -33,7 +46,7 @@ async def main():
                 continue
             if message.get('type') != 'task':
                 continue
-            status, result = execute(message)
+            status, result = executor(message)
             print(result, flush=True)
             await socket.send(json.dumps({'type': 'task_result', 'task_id': message['task_id'],
                                           'status': status, 'result': result}))

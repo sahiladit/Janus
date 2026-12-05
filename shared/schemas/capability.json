@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Janus capability descriptor v1",
+  "type": "object",
+  "required": [
+    "action",
+    "label",
+    "description",
+    "parameters_schema",
+    "default_allowed",
+    "simulated",
+    "version",
+    "allowed"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "action": {
+      "type": "string"
+    },
+    "label": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "parameters_schema": {
+      "type": "object"
+    },
+    "default_allowed": {
+      "type": "boolean"
+    },
+    "simulated": {
+      "type": "boolean"
+    },
+    "version": {
+      "const": 1
+    },
+    "allowed": {
+      "type": "boolean"
+    }
+  }
+}
