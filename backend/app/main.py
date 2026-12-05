@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from backend.app.capabilities.registry import get_capability, list_capabilities
 from backend.app.permissions.policy import build_permission_model, is_allowed
 from backend.app.ui_engine.templates import build_interface
+from backend.app.intelligence.planner import cloud_plan, control_catalog, render_plan, PlannerError, Plan
 from sqlalchemy import Column, String, create_engine, select, update
 from sqlalchemy.orm import declarative_base, sessionmaker
 
@@ -60,6 +61,12 @@ class Command(BaseModel):
     parameters: dict
 
 
+class Prompt(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    device_id: str = Field(min_length=1, max_length=100)
+    prompt: str = Field(min_length=1, max_length=1000)
+
+
 class PermissionUpdate(BaseModel):
     model_config = ConfigDict(extra='forbid', strict=True)
     allowed: bool
@@ -78,7 +85,7 @@ def task_data(task):
             'status': task.status, 'result': task.result, 'created_at': task.created_at}
 
 
-def create_app(database_url=None, api_key=None):
+def create_app(database_url=None, api_key=None, planner=None):
     engine = create_engine(database_url or os.environ['DATABASE_URL'])
     Session = sessionmaker(bind=engine, expire_on_commit=False)
     key = api_key or os.environ['ONE_API_KEY']
@@ -95,7 +102,7 @@ def create_app(database_url=None, api_key=None):
         yield
         engine.dispose()
 
-    app = FastAPI(title='Janus — Sprint 4', lifespan=lifespan)
+    app = FastAPI(title='Janus — Sprint 5', lifespan=lifespan)
 
     def authorize(authorization: str = Header(default='')):
         if not secrets.compare_digest(authorization.encode(), ('Bearer ' + key).encode()):
@@ -140,6 +147,37 @@ def create_app(database_url=None, api_key=None):
             if device is None:
                 raise HTTPException(404, 'Unknown device')
             return build_interface(device.id, mode, list_capabilities(device.platform))
+
+    @app.post('/intelligence/plan', dependencies=[Depends(authorize)])
+    async def plan_prompt(body: Prompt):
+        if not body.prompt.strip():
+            raise HTTPException(422, 'Prompt cannot be blank')
+        with Session() as db:
+            device = db.get(Device, body.device_id)
+            if device is None:
+                raise HTTPException(404, 'Unknown device')
+            if device.id not in connections:
+                raise HTTPException(409, 'Device offline; start the agent and refresh')
+            platform = device.platform
+            catalog = control_catalog([{**cap.descriptor(),
+                'allowed': is_allowed(db, Permission, device.id, cap)}
+                for cap in list_capabilities(platform)])
+        # No database session, credentials, device identifiers, or task history sent to provider.
+        try:
+            result = await (planner or cloud_plan)(body.prompt.strip(), platform, catalog)
+            result = Plan.model_validate(result)
+            # Revalidate current permission state after cloud latency; never execute here.
+            with Session() as db:
+                if body.device_id not in connections:
+                    raise HTTPException(409, 'Device disconnected during planning')
+                current = control_catalog([{**cap.descriptor(),
+                    'allowed': is_allowed(db, Permission, body.device_id, cap)}
+                    for cap in list_capabilities(platform)])
+            return render_plan(result, body.device_id, {c: node for c, node in current.items() if c in catalog})
+        except PlannerError as exc:
+            raise HTTPException(exc.status, exc.detail) from None
+        except ValidationError:
+            raise HTTPException(502, 'Cloud AI returned an invalid plan') from None
 
     @app.put('/devices/{device_id}/permissions/{action}', dependencies=[Depends(authorize)])
     def set_permission(device_id: str, action: str, body: PermissionUpdate):

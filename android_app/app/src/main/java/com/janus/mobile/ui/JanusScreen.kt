@@ -85,25 +85,29 @@ fun JanusScreen(controller: Controller, profile: Profile, onProfile: (Profile) -
                         Text("Choose an interface", style = MaterialTheme.typography.titleMedium)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             WorkspaceMode.entries.forEach { mode ->
-                                FilterChip(selected = state.mode == mode, onClick = { controller.workspace(mode) }, enabled = !state.busy,
+                                FilterChip(selected = !state.aiWorkspace && state.mode == mode, onClick = { controller.workspace(mode) }, enabled = !state.busy,
                                     label = { Text(mode.label, maxLines = 1) }, modifier = Modifier.weight(1f))
                             }
                         }
-                        if (state.workspace == null) Text("Workspace not loaded. Refresh or choose an interface.", style = MaterialTheme.typography.bodySmall)
-                        else state.workspace?.let { DynamicRenderer(it, state, controller::execute, controller::check) }
+                        if (state.workspace == null) Text(if (state.aiWorkspace) "No AI workspace available yet." else "Workspace not loaded. Refresh or choose an interface.", style = MaterialTheme.typography.bodySmall)
+                        else state.workspace?.let {
+                            if (state.aiWorkspace) Text("AI-generated · Review controls before execution", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            DynamicRenderer(it, state, controller::execute, controller::check)
+                        }
                         TextButton(onClick = { command = "open my development workspace" }) { Text("Try a workspace request") }
                     }
                     TextButton(onClick = { history = !history }) { Text(if (history) "Hide task history" else "Task history (${state.tasks.size})") }
                     if (history) state.tasks.forEach { task -> JanusPanel { Text("Device ${task.deviceId.take(8)}", style = MaterialTheme.typography.labelSmall); TaskRow(task, state.busy, controller::check) } }
                     TextButton(onClick = { controller.disconnect(); command = "" }, enabled = !state.busy) { Text("Disconnect") }
                 }
-                Text("Janus 0.4 · Local development build", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Janus 0.5 · Local development build", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             Text(state.message, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 8.dp))
             if (state.connected && state.selected != null) {
+                Text("Custom prompts are sent to the cloud AI. Avoid secrets.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(command, { command = it.take(250) }, placeholder = { Text("Ask Janus…") }, singleLine = true, enabled = !state.busy, modifier = Modifier.weight(1f), shape = RoundedCornerShape(28.dp))
+                    OutlinedTextField(command, { command = it.take(1000) }, placeholder = { Text("Ask Janus…") }, singleLine = true, enabled = !state.busy, modifier = Modifier.weight(1f), shape = RoundedCornerShape(28.dp))
                     Button(onClick = { controller.command(command); command = "" }, enabled = !state.busy && command.isNotBlank(), shape = RoundedCornerShape(24.dp)) { Text("Send") }
                 }
             }

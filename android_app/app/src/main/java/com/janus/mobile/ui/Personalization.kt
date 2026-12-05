@@ -11,13 +11,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-data class Profile(val name: String = "", val appearance: String = "System", val accent: String = "Blue", val showOffline: Boolean = false, val usb: Boolean = false)
+data class Profile(val name: String = "", val appearance: String = "System", val accent: String = "Graphite", val showOffline: Boolean = false, val usb: Boolean = false)
 
 class ProfileStore(context: Context) {
     private val prefs = context.getSharedPreferences("janus_appearance", Context.MODE_PRIVATE)
     fun read() = Profile(prefs.getString("name", "").orEmpty().take(40),
         prefs.getString("appearance", "System").orEmpty().takeIf { it in listOf("System", "Light", "Dark") } ?: "System",
-        prefs.getString("accent", "Blue").orEmpty().takeIf { it in listOf("Blue", "Graphite", "Sage") } ?: "Blue", prefs.getBoolean("offline", false), prefs.getBoolean("usb", false))
+        prefs.getString("accent", "Graphite").orEmpty().takeIf { it in listOf("Blue", "Graphite", "Sage") } ?: "Graphite", prefs.getBoolean("offline", false), prefs.getBoolean("usb", false))
     fun save(value: Profile) { prefs.edit().putString("name", value.name.trim().take(40)).putString("appearance", value.appearance).putString("accent", value.accent).putBoolean("offline", value.showOffline).putBoolean("usb", value.usb).apply() }
 }
 
@@ -25,16 +25,28 @@ class ProfileStore(context: Context) {
 fun JanusTheme(profile: Profile, content: @Composable () -> Unit) {
     val dark = when (profile.appearance) { "Dark" -> true; "Light" -> false; else -> isSystemInDarkTheme() }
     val primary = when (profile.accent) {
-        "Graphite" -> if (dark) Color(0xFFD1D5DB) else Color(0xFF454B56)
+        "Graphite" -> if (dark) Color(0xFFD1D5DB) else Color(0xFF48484A)
         "Sage" -> if (dark) Color(0xFFA6D5BC) else Color(0xFF27644D)
         else -> if (dark) Color(0xFF8DBBFF) else Color(0xFF0066CC)
     }
-    val colors = if (dark) darkColorScheme(primary = primary, onPrimary = Color(0xFF11151B),
-        background = Color(0xFF101114), surface = Color(0xFF1D1E22), surfaceVariant = Color(0xFF292B30),
-        onBackground = Color(0xFFF3F3F5), onSurface = Color(0xFFF3F3F5), onSurfaceVariant = Color(0xFFB9BAC2))
-    else lightColorScheme(primary = primary, onPrimary = Color.White, background = Color(0xFFF2F2F7),
-        surface = Color.White, surfaceVariant = Color(0xFFE8E9EE), onBackground = Color(0xFF18191D),
-        onSurface = Color(0xFF18191D), onSurfaceVariant = Color(0xFF585D68))
+    val colors = if (dark) darkColorScheme(
+        primary = primary, onPrimary = Color(0xFF1C1C1E), primaryContainer = Color(0xFF3A3A3C), onPrimaryContainer = Color(0xFFF2F2F7),
+        secondary = Color(0xFFD1D1D6), onSecondary = Color(0xFF1C1C1E), secondaryContainer = Color(0xFF3A3A3C), onSecondaryContainer = Color(0xFFF2F2F7),
+        tertiary = Color(0xFFB0B0B5), onTertiary = Color(0xFF1C1C1E), tertiaryContainer = Color(0xFF48484A), onTertiaryContainer = Color(0xFFF2F2F7),
+        background = Color(0xFF1C1C1E), surface = Color(0xFF2C2C2E), surfaceVariant = Color(0xFF3A3A3C),
+        surfaceContainerLowest = Color(0xFF161618), surfaceContainerLow = Color(0xFF242426), surfaceContainer = Color(0xFF2C2C2E),
+        surfaceContainerHigh = Color(0xFF363638), surfaceContainerHighest = Color(0xFF48484A),
+        surfaceTint = Color.Transparent, outline = Color(0xFF8E8E93), outlineVariant = Color(0xFF48484A),
+        onBackground = Color(0xFFF2F2F7), onSurface = Color(0xFFF2F2F7), onSurfaceVariant = Color(0xFFAEAEB2))
+    else lightColorScheme(
+        primary = primary, onPrimary = Color.White, primaryContainer = Color(0xFFE5E5EA), onPrimaryContainer = Color(0xFF242426),
+        secondary = Color(0xFF48484A), onSecondary = Color.White, secondaryContainer = Color(0xFFE5E5EA), onSecondaryContainer = Color(0xFF242426),
+        tertiary = Color(0xFF545458), onTertiary = Color.White, tertiaryContainer = Color(0xFFD1D1D6), onTertiaryContainer = Color(0xFF242426),
+        background = Color(0xFFF2F2F7), surface = Color(0xFFFAFAFC), surfaceVariant = Color(0xFFE5E5EA),
+        surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFFAFAFC), surfaceContainer = Color(0xFFF2F2F7),
+        surfaceContainerHigh = Color(0xFFE5E5EA), surfaceContainerHighest = Color(0xFFD1D1D6),
+        surfaceTint = Color.Transparent, outline = Color(0xFF77777C), outlineVariant = Color(0xFFD1D1D6),
+        onBackground = Color(0xFF1C1C1E), onSurface = Color(0xFF1C1C1E), onSurfaceVariant = Color(0xFF5C5C63))
     MaterialTheme(colorScheme = colors, content = content)
 }
 

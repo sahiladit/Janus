@@ -22,6 +22,8 @@ sealed interface Node {
 }
 data class InterfaceSpec(val deviceId: String, val title: String, val nodes: List<Node>)
 
+data class PlannedWorkspace(val spec: InterfaceSpec?, val message: String)
+
 /** UI is never a source of permission or a target device. */
 fun compatible(action: ActionRequest, capability: Capability): Boolean =
     capability.supported && capability.action == action.action && when (action.action) {

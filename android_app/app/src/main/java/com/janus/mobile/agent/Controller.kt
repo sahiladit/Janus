@@ -15,7 +15,7 @@ import kotlinx.coroutines.launch
 data class ScreenState(val connected: Boolean = false, val busy: Boolean = false,
     val devices: List<Device> = emptyList(), val selected: Device? = null,
     val capabilities: List<Capability> = emptyList(), val tasks: List<Task> = emptyList(), val message: String = "Connect to your local Janus backend.",
-    val workspace: InterfaceSpec? = null, val mode: WorkspaceMode = WorkspaceMode.OVERVIEW)
+    val workspace: InterfaceSpec? = null, val mode: WorkspaceMode = WorkspaceMode.OVERVIEW, val aiWorkspace: Boolean = false)
 
 class Controller : ViewModel() {
     private val mutable = MutableStateFlow(ScreenState())
@@ -68,7 +68,7 @@ class Controller : ViewModel() {
         fetchWorkspace(client, device, mutable.value.mode)
     }
     private suspend fun fetchWorkspace(client: JanusApi, device: Device, mode: WorkspaceMode) {
-        mutable.update { it.copy(mode = mode, workspace = null) }
+        mutable.update { it.copy(mode = mode, workspace = null, aiWorkspace = false) }
         val spec = client.workspace(device.id, mode)
         mutable.update { it.copy(workspace = spec, message = "${mode.label} ready.") }
     }
@@ -81,8 +81,18 @@ class Controller : ViewModel() {
         if (mutable.value.busy) return
         WorkspaceMode.resolve(text)?.let { workspace(it); return }
         val action = CommandRouter.resolve(text, mutable.value.capabilities)
-        if (action == null) mutable.update { it.copy(message = "That request is not supported yet. Try a suggested action or workspace. Full AI planning arrives in Sprint 5.") }
+        if (action == null) plan(text)
         else execute(action)
+    }
+    private fun plan(text: String) = operation {
+        val client = api ?: return@operation
+        val device = mutable.value.selected ?: return@operation
+        mutable.update { it.copy(message = "Planning with cloud AI…", workspace = null, aiWorkspace = true) }
+        val result = client.plan(device.id, text.trim())
+        val info = client.discover(device.id)
+        mutable.update { it.copy(workspace = result.spec, message = result.message, capabilities = info.capabilities,
+            selected = device.copy(online = info.online),
+            devices = it.devices.map { d -> if (d.id == device.id) d.copy(online = info.online) else d }) }
     }
     fun execute(action: ActionRequest) = operation {
         val client = api ?: return@operation

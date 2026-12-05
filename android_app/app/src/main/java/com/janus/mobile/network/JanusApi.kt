@@ -20,7 +20,7 @@ class JanusApi(private val key: String, private val base: String = "http://10.0.
             connection.requestMethod = method
             connection.instanceFollowRedirects = false
             connection.connectTimeout = 5000
-            connection.readTimeout = 10000
+            connection.readTimeout = if (path == "/intelligence/plan") 60000 else 10000
             connection.setRequestProperty("Authorization", "Bearer $key")
             connection.setRequestProperty("Accept", "application/json")
             if (body != null) {
@@ -62,6 +62,16 @@ class JanusApi(private val key: String, private val base: String = "http://10.0.
     }
     suspend fun workspace(id: String, mode: WorkspaceMode): InterfaceSpec =
         InterfaceDecoder.decode(request("/devices/${safeId(id)}/interface?mode=${mode.wire}"), id)
+    suspend fun plan(deviceId: String, prompt: String): PlannedWorkspace {
+        val body = JSONObject().put("device_id", deviceId).put("prompt", prompt)
+        val response = JSONObject(request("/intelligence/plan", "POST", body))
+        val message = response.getString("message").take(250)
+        return when (response.getString("kind")) {
+            "workspace" -> PlannedWorkspace(InterfaceDecoder.decode(response.getJSONObject("interface").toString(), deviceId), message)
+            "unsupported" -> { require(response.isNull("interface")); PlannedWorkspace(null, message) }
+            else -> error("Unknown plan type")
+        }
+    }
     suspend fun submit(deviceId: String, action: ActionRequest): Task {
         val params = JSONObject().apply { action.application?.let { put("application", it) } }
         val body = JSONObject().put("device_id", deviceId).put("action", action.action).put("parameters", params)
