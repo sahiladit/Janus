@@ -1,6 +1,7 @@
 package com.janus.mobile.network
 
 import com.janus.mobile.agent.*
+import com.janus.mobile.dynamicui.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -59,6 +60,8 @@ class JanusApi(private val key: String, private val base: String = "http://10.0.
             Capability(action, c.getString("label"), c.getString("description"), c.getBoolean("allowed"), c.getBoolean("simulated"), choices, supported)
         })
     }
+    suspend fun workspace(id: String, mode: WorkspaceMode): InterfaceSpec =
+        InterfaceDecoder.decode(request("/devices/${safeId(id)}/interface?mode=${mode.wire}"), id)
     suspend fun submit(deviceId: String, action: ActionRequest): Task {
         val params = JSONObject().apply { action.application?.let { put("application", it) } }
         val body = JSONObject().put("device_id", deviceId).put("action", action.action).put("parameters", params)

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Janus Interface v1", "type": "object", "additionalProperties": false,
+  "required": ["version", "device_id", "title", "components"],
+  "properties": {
+    "version": {"const": 1},
+    "device_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,100}$"},
+    "title": {"type": "string", "minLength": 1, "maxLength": 100},
+    "components": {"type": "array", "maxItems": 24, "items": {"oneOf": [
+      {"type": "object", "additionalProperties": false, "required": ["id", "type", "text"], "properties": {"id": {"$ref": "#/$defs/id"}, "type": {"const": "text"}, "text": {"type": "string", "minLength": 1, "maxLength": 400}}},
+      {"type": "object", "additionalProperties": false, "required": ["id", "type", "label"], "properties": {"id": {"$ref": "#/$defs/id"}, "type": {"enum": ["status", "activity"]}, "label": {"$ref": "#/$defs/label"}}},
+      {"type": "object", "additionalProperties": false, "required": ["id", "type", "label", "action"], "properties": {"id": {"$ref": "#/$defs/id"}, "type": {"const": "button"}, "label": {"$ref": "#/$defs/label"}, "action": {"oneOf": [
+        {"type": "object", "additionalProperties": false, "required": ["capability", "parameters"], "properties": {"capability": {"const": "open_application"}, "parameters": {"type": "object", "additionalProperties": false, "required": ["application"], "properties": {"application": {"enum": ["notepad", "textedit"]}}}}},
+        {"type": "object", "additionalProperties": false, "required": ["capability", "parameters"], "properties": {"capability": {"const": "get_device_status"}, "parameters": {"type": "object", "additionalProperties": false}}}
+      ]}}}
+    ]}}
+  },
+  "$defs": {"id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$"}, "label": {"type": "string", "minLength": 1, "maxLength": 100}}
+}

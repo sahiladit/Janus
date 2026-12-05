@@ -10,6 +10,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, WebSocket, WebSocke
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from backend.app.capabilities.registry import get_capability, list_capabilities
 from backend.app.permissions.policy import build_permission_model, is_allowed
+from backend.app.ui_engine.templates import build_interface
 from sqlalchemy import Column, String, create_engine, select, update
 from sqlalchemy.orm import declarative_base, sessionmaker
 
@@ -94,7 +95,7 @@ def create_app(database_url=None, api_key=None):
         yield
         engine.dispose()
 
-    app = FastAPI(title='Janus — Sprint 2', lifespan=lifespan)
+    app = FastAPI(title='Janus — Sprint 4', lifespan=lifespan)
 
     def authorize(authorization: str = Header(default='')):
         if not secrets.compare_digest(authorization.encode(), ('Bearer ' + key).encode()):
@@ -131,6 +132,14 @@ def create_app(database_url=None, api_key=None):
             return {'device_id': device.id, 'online': device.id in connections,
                     'capabilities': [{**cap.descriptor(), 'allowed': is_allowed(db, Permission, device.id, cap)}
                                      for cap in list_capabilities(device.platform)]}
+
+    @app.get('/devices/{device_id}/interface', dependencies=[Depends(authorize)])
+    async def interface(device_id: str, mode: Literal['overview', 'launch', 'status'] = 'overview'):
+        with Session() as db:
+            device = db.get(Device, device_id)
+            if device is None:
+                raise HTTPException(404, 'Unknown device')
+            return build_interface(device.id, mode, list_capabilities(device.platform))
 
     @app.put('/devices/{device_id}/permissions/{action}', dependencies=[Depends(authorize)])
     def set_permission(device_id: str, action: str, body: PermissionUpdate):

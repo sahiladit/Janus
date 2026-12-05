@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.janus.mobile.network.JanusApi
 import com.janus.mobile.network.ApiException
+import com.janus.mobile.dynamicui.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,7 +14,8 @@ import kotlinx.coroutines.launch
 
 data class ScreenState(val connected: Boolean = false, val busy: Boolean = false,
     val devices: List<Device> = emptyList(), val selected: Device? = null,
-    val capabilities: List<Capability> = emptyList(), val tasks: List<Task> = emptyList(), val message: String = "Connect to your local Janus backend.")
+    val capabilities: List<Capability> = emptyList(), val tasks: List<Task> = emptyList(), val message: String = "Connect to your local Janus backend.",
+    val workspace: InterfaceSpec? = null, val mode: WorkspaceMode = WorkspaceMode.OVERVIEW)
 
 class Controller : ViewModel() {
     private val mutable = MutableStateFlow(ScreenState())
@@ -51,23 +53,35 @@ class Controller : ViewModel() {
         val client = api ?: return@operation
         val list = client.devices()
         val current = list.firstOrNull { it.id == mutable.value.selected?.id }
-        mutable.update { it.copy(devices = list, selected = current, capabilities = emptyList(), message = "Devices refreshed.") }
+        mutable.update { it.copy(devices = list, selected = current, capabilities = emptyList(), workspace = null, message = "Devices refreshed.") }
         if (current != null) loadCapabilities(client, current)
     }
     fun select(device: Device) = operation {
         val client = api ?: return@operation
-        mutable.update { it.copy(selected = device, capabilities = emptyList()) }
+        mutable.update { it.copy(selected = device, capabilities = emptyList(), workspace = null) }
         loadCapabilities(client, device)
     }
     private suspend fun loadCapabilities(client: JanusApi, device: Device) {
         val info = client.discover(device.id)
-        mutable.update { it.copy(selected = device.copy(online = info.online), capabilities = info.capabilities,
+        mutable.update { it.copy(selected = device.copy(online = info.online), devices = it.devices.map { d -> if (d.id == device.id) d.copy(online = info.online) else d }, capabilities = info.capabilities,
             message = if (info.online) "Capabilities loaded." else "Device is offline. Start the agent and refresh.") }
+        fetchWorkspace(client, device, mutable.value.mode)
+    }
+    private suspend fun fetchWorkspace(client: JanusApi, device: Device, mode: WorkspaceMode) {
+        mutable.update { it.copy(mode = mode, workspace = null) }
+        val spec = client.workspace(device.id, mode)
+        mutable.update { it.copy(workspace = spec, message = "${mode.label} ready.") }
+    }
+    fun workspace(mode: WorkspaceMode) = operation {
+        val client = api ?: return@operation
+        val device = mutable.value.selected ?: return@operation
+        fetchWorkspace(client, device, mode)
     }
     fun command(text: String) {
         if (mutable.value.busy) return
+        WorkspaceMode.resolve(text)?.let { workspace(it); return }
         val action = CommandRouter.resolve(text, mutable.value.capabilities)
-        if (action == null) mutable.update { it.copy(message = "Unsupported shortcut for this device. Use a capability button.") }
+        if (action == null) mutable.update { it.copy(message = "That request is not supported yet. Try a suggested action or workspace. Full AI planning arrives in Sprint 5.") }
         else execute(action)
     }
     fun execute(action: ActionRequest) = operation {
@@ -75,8 +89,8 @@ class Controller : ViewModel() {
         val device = mutable.value.selected ?: return@operation
         // Recheck current permissions immediately before submit. Backend remains authoritative.
         val info = client.discover(device.id)
-        mutable.update { it.copy(selected = device.copy(online = info.online), capabilities = info.capabilities) }
-        val cap = info.capabilities.find { it.action == action.action && it.supported }
+        mutable.update { it.copy(selected = device.copy(online = info.online), devices = it.devices.map { d -> if (d.id == device.id) d.copy(online = info.online) else d }, capabilities = info.capabilities) }
+        val cap = info.capabilities.find { compatible(action, it) }
         if (!info.online || cap == null || !cap.allowed ||
             (action.action == "open_application" && action.application !in cap.applications) ||
             (action.action == "get_device_status" && action.application != null)) {
